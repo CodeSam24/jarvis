@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>J.A.R.V.I.S.</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #000;
+      color: #0ff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #jarvis-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    #orb {
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #00ffff22, #0000ff11, #000);
+      box-shadow: 0 0 60px #0ff, inset 0 0 40px #0ff;
+      animation: pulse 2s infinite ease-in-out;
+      position: relative;
+    }
+    #orb.active {
+      animation: pulse-active 0.8s infinite ease-in-out;
+      box-shadow: 0 0 100px #0ff, inset 0 0 60px #0ff;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.05); opacity: 1; }
+    }
+    @keyframes pulse-active {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+    }
+    #status {
+      margin-top: 30px;
+      font-size: 1.2rem;
+      text-align: center;
+      text-shadow: 0 0 10px #0ff;
+    }
+    #transcript {
+      margin-top: 20px;
+      max-width: 80%;
+      text-align: center;
+      font-size: 1rem;
+      color: #0aa;
+      min-height: 3em;
+    }
+    #response {
+      margin-top: 15px;
+      max-width: 80%;
+      text-align: center;
+      font-size: 1.1rem;
+      color: #fff;
+      text-shadow: 0 0 5px #0ff;
+    }
+    button {
+      margin-top: 40px;
+      padding: 15px 40px;
+      background: transparent;
+      border: 2px solid #0ff;
+      color: #0ff;
+      font-size: 1rem;
+      cursor: pointer;
+      border-radius: 30px;
+      transition: all 0.3s;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+    button:hover, button.active {
+      background: #0ff;
+      color: #000;
+      box-shadow: 0 0 20px #0ff;
+    }
+    .grid-bg {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background-image: 
+        linear-gradient(rgba(0,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,255,0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  <div id="jarvis-container">
+    <h1 style="font-size: 2.5rem; letter-spacing: 8px; text-shadow: 0 0 20px #0ff; margin-bottom: 20px;">J.A.R.V.I.S.</h1>
+    <div id="orb"></div>
+    <div id="status">Say "Hey Jarvis" or click to activate</div>
+    <div id="transcript"></div>
+    <div id="response"></div>
+    <button id="activate-btn">Activate Jarvis</button>
+  </div>
+
+  <script>
+    const orb = document.getElementById('orb');
+    const statusEl = document.getElementById('status');
+    const transcriptEl = document.getElementById('transcript');
+    const responseEl = document.getElementById('response');
+    const activateBtn = document.getElementById('activate-btn');
+
+    let recognition;
+    let isListening = false;
+    const synth = window.speechSynthesis;
+
+    // Check for browser support
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      statusEl.textContent = 'Speech recognition not supported in this browser. Try Chrome.';
+    } else {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        isListening = true;
+        orb.classList.add('active');
+        statusEl.textContent = 'Listening...';
+        activateBtn.textContent = 'Listening...';
+        activateBtn.classList.add('active');
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.toLowerCase().trim();
+        transcriptEl.textContent = `You said: "${transcript}"`;
+        processCommand(transcript);
+      };
+
+      recognition.onerror = (event) => {
+        statusEl.textContent = 'Error: ' + event.error + '. Try again.';
+        resetUI();
+      };
+
+      recognition.onend = () => {
+        resetUI();
+      };
+    }
+
+    function resetUI() {
+      isListening = false;
+      orb.classList.remove('active');
+      statusEl.textContent = 'Say "Hey Jarvis" or click to activate';
+      activateBtn.textContent = 'Activate Jarvis';
+      activateBtn.classList.remove('active');
+    }
+
+    function speak(text) {
+      if (synth.speaking) synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 0.95;
+      utter.pitch = 1.1;
+      utter.volume = 1;
+      // Prefer a clear voice if available
+      const voices = synth.getVoices();
+      const preferred = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Alex')));
+      if (preferred) utter.voice = preferred;
+      synth.speak(utter);
+      responseEl.textContent = text;
+    }
+
+    function processCommand(cmd) {
+      let response = "I'm sorry, I didn't understand that. Try asking the time, date, a joke, or say hello.";
+
+      if (cmd.includes('hello') || cmd.includes('hi') || cmd.includes('hey')) {
+        response = "Hello. How can I assist you today?";
+      } else if (cmd.includes('time') || cmd.includes('what time')) {
+        const now = new Date();
+        response = `The current time is ${now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}.`;
+      } else if (cmd.includes('date') || cmd.includes('what day') || cmd.includes('today')) {
+        const now = new Date();
+        response = `Today is ${now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+      } else if (cmd.includes('joke')) {
+        const jokes = [
+          "Why don't scientists trust atoms? Because they make up everything.",
+          "What do you call a fake noodle? An impasta.",
+          "Why did the scarecrow win an award? Because he was outstanding in his field.",
+          "I told my computer I needed a break, and now it won't stop sending me KitKat ads."
+        ];
+        response = jokes[Math.floor(Math.random() * jokes.length)];
+      } else if (cmd.includes('who are you') || cmd.includes('your name') || cmd.includes('what are you')) {
+        response = "I am J.A.R.V.I.S., your personal voice assistant. Built to help with basic tasks and look cool while doing it.";
+      } else if (cmd.includes('thank you') || cmd.includes('thanks')) {
+        response = "You're welcome. Always here to help.";
+      } else if (cmd.includes('weather')) {
+        response = "I don't have live weather data in this version. You can check a weather app, or we can add an API later.";
+      } else if (cmd.includes('open') && cmd.includes('youtube')) {
+        response = "Opening YouTube.";
+        window.open('https://youtube.com', '_blank');
+      } else if (cmd.includes('search') || cmd.includes('google')) {
+        const query = cmd.replace(/search|google|for/gi, '').trim();
+        if (query) {
+          response = `Searching for ${query}.`;
+          window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, '_blank');
+        } else {
+          response = "What would you like me to search for?";
+        }
+      }
+
+      speak(response);
+    }
+
+    activateBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      if (isListening) {
+        recognition.stop();
+      } else {
+        recognition.start();
+      }
+    });
+
+    // Optional: wake word simulation (basic continuous listening would drain battery; this is click-activated)
+    // For true always-on, more advanced setup needed.
+
+    // Load voices
+    if (synth.onvoiceschanged !== undefined) {
+      synth.onvoiceschanged = () => {};
+    }
+
+    // Initial greeting
+    setTimeout(() => {
+      speak("Jarvis online. Systems nominal.");
+    }, 800);
+  </script>
+</body>
+</html>
